@@ -56,7 +56,7 @@ func TestFolderCleanupUIWithRealVault(t *testing.T) {
 			a.entriesVersion = a.state.EntriesVersion
 			a.filter = "folder:test/a/b/c"
 			view.Frame()
-			if _, found := view.Find(a.t("清理空文件夹")); !found {
+			if !a.shell.LeftExpanded() {
 				if err := view.Click(a.t("切换侧栏")); err != nil {
 					t.Fatal(err)
 				}

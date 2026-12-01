@@ -111,7 +111,11 @@ func TestNarrowSidebarOverlaysWithoutResizingContent(t *testing.T) {
 	}
 	// A click over an underlying control closes the overlay and never reaches
 	// that control. The body retains exactly the same bounds throughout.
-	clickShell(t, f.view, "Content action")
+	target, found := f.view.Find("Content action")
+	if !found {
+		t.Fatal("missing content action beneath the overlay")
+	}
+	f.view.ClickAt(target.X+target.W/2, target.Y+target.H/2)
 	if f.shell.LeftExpanded() || f.contentClicks != 0 || f.content != before {
 		t.Fatal("the backdrop did not consume the content click and close the sidebar")
 	}

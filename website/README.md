@@ -4,7 +4,7 @@
 
 ## 本地开发与检查
 
-需要 Node.js 22.12+、pnpm 12.11.2。在仓库根目录执行：
+需要 Node.js 22.12+、pnpm 12.25.1。在仓库根目录执行：
 
 ```sh
 make website:deps        # 根据 pnpm-lock.yaml 安装依赖

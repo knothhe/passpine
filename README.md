@@ -34,7 +34,7 @@ A pass-compatible CLI is available on macOS and Linux, for example `passpine sho
 
 ## Development
 
-Requires Make, Go 1.27.1+, Node.js 22.12+ and pnpm 12.11.2. See the installation guide for platform-specific dependencies. Run from the repository root:
+Requires Make, Go 1.27.4+, Node.js (22.22.2+ on 22.x, 24.15+ on 24.x, or 26+), and pnpm 12.25.1. See the installation guide for platform-specific dependencies. Run from the repository root:
 
 ```sh
 make                     # Build the Dev client and Chrome/Firefox extensions

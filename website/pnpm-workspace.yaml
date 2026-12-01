@@ -1,3 +1,9 @@
 allowBuilds:
   esbuild: true
   workerd: true
+minimumReleaseAgeExclude:
+  - lucide-react@1.85.0
+  - tailwind-merge@3.7.2
+  - '@cloudflare/workers-utils@0.60.0'
+  - miniflare@5.20261129.0-beta
+  - wrangler@4.170.0

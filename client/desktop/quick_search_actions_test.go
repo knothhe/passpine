@@ -84,6 +84,8 @@ func TestQuickSearchHeaderRefreshFailureRemainsInPanelAndCanRetry(t *testing.T) 
 	if !view.HasText("refresh failed") || !a.quick.visible || a.busy || a.quick.operation != "" || a.errorText != "" {
 		t.Fatal("refresh failure did not produce retryable panel feedback")
 	}
+	// Let the error toast finish sliding past the header before retrying.
+	view.Advance(time.Second)
 	if err := view.Click("刷新条目"); err != nil {
 		t.Fatal(err)
 	}

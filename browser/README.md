@@ -8,7 +8,7 @@ WXT + Vite + TypeScript + React，使用 Radix Themes 可访问组件与 Lucide 
 
 ## 开发与构建
 
-使用 pnpm 12.11.2，扩展的 `pnpm-lock.yaml` 固定依赖，根目录锁文件固定包管理器自身；`packageManager` 在根目录和扩展包中声明同一版本。迁移前的 `package-lock.json` 已由 `pnpm import` 转换，日常开发不再运行 npm 安装。
+使用 pnpm 12.25.1，扩展的 `pnpm-lock.yaml` 固定依赖，根目录锁文件固定包管理器自身；`packageManager` 在根目录和扩展包中声明同一版本。迁移前的 `package-lock.json` 已由 `pnpm import` 转换，日常开发不再运行 npm 安装。
 
 ```sh
 pnpm install --frozen-lockfile

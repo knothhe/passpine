@@ -16,7 +16,7 @@ function fixture(t, config = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'passpine-extension-test-'));
   const root = path.join(directory, 'repo'), parent = path.join(directory, 'extensions');
   fs.mkdirSync(root); fs.mkdirSync(parent);
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'passpine', packageManager: 'pnpm@12.11.2' }));
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'passpine', packageManager: 'pnpm@12.25.1' }));
   fs.writeFileSync(path.join(root, '.install-local.json'), JSON.stringify({ name: 'passpine', directories: { chrome: parent, firefox: parent }, ...config }));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const runBuild = async (browser, _root, options) => {

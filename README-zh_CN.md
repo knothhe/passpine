@@ -34,7 +34,7 @@ macOS 和 Linux 还提供兼容 pass 的命令行，例如 `passpine show -c ema
 
 ## 开发
 
-需要 Make、Go 1.27.1+、Node.js 22.12+ 和 pnpm 12.11.2，各平台额外依赖见安装说明。在仓库根目录运行：
+需要 Make、Go 1.27.4+、Node.js（22.x 需 22.22.2+，24.x 需 24.15+，或 26+）和 pnpm 12.25.1，各平台额外依赖见安装说明。在仓库根目录运行：
 
 ```sh
 make                     # 构建 Dev 客户端和 Chrome / Firefox 扩展

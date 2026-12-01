@@ -14,7 +14,7 @@
     "name": "purego",
     "module": "github.com/ebitengine/purego",
     "group": "desktop",
-    "version": "v0.11.2",
+    "version": "v0.11.3",
     "license": "Apache-2.0",
     "url": "https://pkg.go.dev/github.com/ebitengine/purego",
     "source": "https://github.com/ebitengine/purego"
@@ -34,7 +34,7 @@
     "name": "MyGo",
     "module": "github.com/egoist/mygo",
     "group": "desktop",
-    "version": "v0.5.5",
+    "version": "v0.10.0",
     "license": "MIT",
     "url": "https://pkg.go.dev/github.com/egoist/mygo",
     "source": "https://github.com/egoist/mygo"
@@ -44,7 +44,7 @@
     "name": "godbus",
     "module": "github.com/godbus/dbus/v5",
     "group": "desktop",
-    "version": "v5.2.2",
+    "version": "v5.2.4",
     "license": "BSD-2-Clause",
     "url": "https://pkg.go.dev/github.com/godbus/dbus/v5",
     "source": "https://github.com/godbus/dbus"
@@ -54,7 +54,7 @@
     "name": "Onevra",
     "module": "github.com/oneo-me/onevra/source",
     "group": "desktop",
-    "version": "v0.2026.13",
+    "version": "v0.2026.19",
     "license": "MIT",
     "url": "https://pkg.go.dev/github.com/oneo-me/onevra/source",
     "source": "https://github.com/oneo-me/onevra"
@@ -64,7 +64,7 @@
     "name": "x/crypto",
     "module": "golang.org/x/crypto",
     "group": "desktop",
-    "version": "v0.41.0",
+    "version": "v0.59.0",
     "license": "BSD-3-Clause",
     "url": "https://pkg.go.dev/golang.org/x/crypto",
     "source": "https://go.googlesource.com/crypto"
@@ -74,7 +74,7 @@
     "name": "x/sys",
     "module": "golang.org/x/sys",
     "group": "desktop",
-    "version": "v0.49.0",
+    "version": "v0.50.0",
     "license": "BSD-3-Clause",
     "url": "https://pkg.go.dev/golang.org/x/sys",
     "source": "https://go.googlesource.com/sys"

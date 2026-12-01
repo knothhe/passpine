@@ -48,7 +48,7 @@ curl -fsSL https://raw.githubusercontent.com/knothhe/passpine/main/scripts/insta
 
 本地命令构建和安装 **Dev 客户端及统一浏览器扩展**。正式客户端由 GitHub Actions 在发布 tag 上构建，从 GitHub Release 下载安装；客户端本地安装脚本拒绝正式通道。Dev 与正式客户端使用不同的应用、数据目录及 Native Host，可同时安装。Dev 不检查正式更新，也不自动发现 `~/.password-store`；开发时请使用测试密码库。扩展只有一组名称和 ID，默认连接正式客户端；本地解包加载时可在设置中切换 Dev 客户端，商店安装只连接正式客户端。
 
-需要 Make、Go 1.27.1+、Node.js 22.12+ 和 pnpm 12.11.2。macOS 还需要 Xcode Command Line Tools，构建会将 Swift 系统解锁辅助程序一并打包。在仓库根目录运行命令；Make 会按锁文件安装浏览器构建依赖。客户端和扩展通过不同前缀选择，无前缀的命令同时处理两者。
+需要 Make、Go 1.27.4+、Node.js（22.x 需 22.22.2+，24.x 需 24.15+，或 26+）和 pnpm 12.25.1。macOS 还需要 Xcode Command Line Tools，构建会将 Swift 系统解锁辅助程序一并打包。在仓库根目录运行命令；Make 会按锁文件安装浏览器构建依赖。客户端和扩展通过不同前缀选择，无前缀的命令同时处理两者。
 
 | 操作 | 客户端 | 浏览器扩展 | 两者 |
 | --- | --- | --- | --- |
