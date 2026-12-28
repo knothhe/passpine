@@ -9,10 +9,11 @@ import { resolveLocale } from '../src/lib/i18n';
 const english = resolveLocale() === 'en';
 const vaultName = english ? 'Personal vault' : '个人密码库';
 const initialFixture = new URLSearchParams(location.search).get('fixture');
-// ?fixture=keys lists key files next to the accounts.
+// ?fixture=keys adds key files: one hidden by its name, one listed because only
+// its contents identify it.
 const keyExamples: Record<string, KeyInfo> = initialFixture !== 'keys' ? {} : {
   'github.com/id_ed25519': { role: 'private', format: 'OpenSSH', algorithm: 'Ed25519', size: 400 },
-  'Keys/signing.p12': { role: 'bundle', format: 'PKCS#12', size: 2097 },
+  'Keys/release': { role: 'private', format: 'PEM', algorithm: 'RSA 2048', size: 1704 },
 };
 const examples: Record<string, string> = initialFixture === 'empty' ? {} : english ? {
   'github.com/Personal': 'preview-only-password\nusername: alex@hey.com\nurl: https://github.com\n\nPersonal and open-source projects.',
@@ -42,7 +43,7 @@ const snapshot = (): Snapshot => {
   const hostname = fixture === 'rich' ? 'accounts.very-long-organization-name.example.test' : 'github.com';
   const paths = configured ? [...Object.keys(examples), ...Object.keys(keyExamples)] : [];
   if (fixture === 'long') for (let index = 1; index <= 24; index++) paths.push(`工作/开发工具/示例 ${index}/用于检查省略与滚动的较长账号名称 ${index}`);
-  return { configured, vaultId: 'demo-vault', vaultName: configured ? vaultName : '', locked, entriesVersion: revision, capabilities: ['fetch', 'save', 'delete', 'copy', 'generate', 'copy-generated', 'copy-custom-field-v1'], entries: paths.map(path => ({ path, ...(keyExamples[path] ? { key: true } : {}), name: path.split('/').at(-1)!, folder: path.split('/').slice(0, -1).join('/') })), tab: { id: 1, url: `https://${hostname}/login`, hostname, secure: true }, matches: paths.filter(path => matches.has(path)) };
+  return { configured, vaultId: 'demo-vault', vaultName: configured ? vaultName : '', locked, entriesVersion: revision, capabilities: ['fetch', 'save', 'delete', 'copy', 'generate', 'copy-generated', 'copy-custom-field-v1'], entries: paths.map(path => ({ path, ...(path.endsWith('/id_ed25519') ? { key: true } : {}), name: path.split('/').at(-1)!, folder: path.split('/').slice(0, -1).join('/') })), tab: { id: 1, url: `https://${hostname}/login`, hostname, secure: true }, matches: paths.filter(path => matches.has(path)) };
 };
 
 export const demoClient: Client = {

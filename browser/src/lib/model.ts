@@ -174,13 +174,16 @@ export function validateEntry(path: string): boolean {
     path.split('/').every(part => part.length > 0 && !/^[.-]/.test(part) && !/[. ]$/.test(part));
 }
 
+// Key files are managed in the desktop client, so they are left out of lists and
+// search. The marker is a guess from the name: an entry the user linked to this
+// site stays visible.
 export function entriesFor(snapshot: Snapshot, query: string, scope: 'all' | 'site' = 'all'): Entry[] {
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return snapshot.entries.map(({ path, key }) => {
     const parts = path.split('/');
     const title = parts.pop() ?? path;
     return { path, title, folder: parts.join('/'), matched: snapshot.matches.includes(path), ...(key ? { key } : {}) };
-  }).filter(entry => (scope === 'all' || entry.matched) && terms.every(term => entry.path.toLocaleLowerCase().includes(term)))
+  }).filter(entry => (entry.matched || scope === 'all' && !entry.key) && terms.every(term => entry.path.toLocaleLowerCase().includes(term)))
     .sort((a, b) => Number(b.matched) - Number(a.matched) || a.path.localeCompare(b.path));
 }
 

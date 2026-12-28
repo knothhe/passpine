@@ -163,7 +163,7 @@ describe('account list keyboard navigation', () => {
 describe('key file entries', () => {
   async function open(document: Partial<EntryDocument>, key: boolean) {
     const requests: UIRequest[] = [];
-    const state: Snapshot = { configured: true, vaultId: 'first', vaultName: '测试密码库', locked: false, entriesVersion: 1, capabilities: [], entries: [{ path: 'example.test/entry', name: 'entry', folder: 'example.test', key }], matches: [], tab: { id: 1, url: 'https://example.test', hostname: 'example.test', secure: true } };
+    const state: Snapshot = { configured: true, vaultId: 'first', vaultName: '测试密码库', locked: false, entriesVersion: 1, capabilities: [], entries: [{ path: 'example.test/entry', name: 'entry', folder: 'example.test', key }], matches: key ? ['example.test/entry'] : [], tab: { id: 1, url: 'https://example.test', hostname: 'example.test', secure: true } };
     const client: Client = { demo: true, openOptions: async () => {}, copy: async () => {}, async request<T>(request: UIRequest): Promise<T> {
       requests.push(request);
       return (request.action === 'fetch' ? { contents: '', revision: 'revision', ...document } : { ...state }) as T;
@@ -180,7 +180,7 @@ describe('key file entries', () => {
   const press = (key: string) => act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, altKey: true, bubbles: true, cancelable: true })));
 
   it.each([
-    ['a marked entry', { key: { role: 'private', format: 'OpenSSH', algorithm: 'Ed25519', size: 400 } }, true],
+    ['a linked entry with a key file name', { key: { role: 'private', format: 'OpenSSH', algorithm: 'Ed25519', size: 400 } }, true],
     ['an entry identified after decryption', { key: { role: 'private', format: 'OpenSSH', algorithm: 'Ed25519', size: 400 } }, false],
     ['contents from an older client', { contents: '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n' }, false],
   ] as const)('shows %s without account actions', async (_, document, marked) => {

@@ -176,4 +176,14 @@ describe('entries that are not accounts', () => {
     expect(kind('password\nnotes: -----BEGIN here')).toBe('login');
     expect(kind('')).toBe('login');
   });
+
+  it('leaves key files out of the list and search unless they are linked to the site', () => {
+    const paths = ['github.com/id_ed25519', 'github.com/work', 'keys/signing.p12'];
+    const snapshot = { entries: paths.map(path => ({ path, name: '', folder: '', key: path !== 'github.com/work' })), matches: ['github.com/work'] } as unknown as Snapshot;
+    expect(entriesFor(snapshot, '').map(entry => entry.path)).toEqual(['github.com/work']);
+    expect(entriesFor(snapshot, 'signing')).toEqual([]);
+    snapshot.matches.push('keys/signing.p12');
+    expect(entriesFor(snapshot, 'signing').map(entry => entry.path)).toEqual(['keys/signing.p12']);
+    expect(entriesFor(snapshot, '', 'site')).toHaveLength(2);
+  });
 });
