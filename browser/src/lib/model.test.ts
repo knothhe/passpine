@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { additionalFields, associationKey, credentialMatchesHost, entriesFor, parseDocument, pathMatchesHost, sameTab, tabContext, updateDocument, validateEntry, website } from './model';
+import { additionalFields, associationKey, credentialMatchesHost, documentKind, entriesFor, parseDocument, pathMatchesHost, sameTab, tabContext, updateDocument, validateEntry, website } from './model';
 import type { Snapshot } from './types';
 
 describe('site boundary', () => {
@@ -162,5 +162,18 @@ describe('password document', () => {
     const snapshot = { entries: [{ path: 'z.test/personal' }, { path: 'a.test/work' }, { path: 'github.com/work' }], matches: ['github.com/work'] } as Snapshot;
     expect(entriesFor(snapshot, 'work').map(entry => entry.path)).toEqual(['github.com/work', 'a.test/work']);
     expect(entriesFor(snapshot, '', 'site').map(entry => entry.path)).toEqual(['github.com/work']);
+  });
+});
+
+describe('entries that are not accounts', () => {
+  it('recognizes key files and data that is not text, with or without client markers', () => {
+    const kind = (contents: string, extra = {}) => documentKind({ contents, revision: 'r', ...extra });
+    expect(kind('', { key: { role: 'bundle', size: 2097 } })).toBe('key');
+    expect(kind('-----BEGIN CERTIFICATE-----\r\n')).toBe('key');
+    expect(kind('0\ufffd\0\u0001')).toBe('key');
+    expect(kind('password', { binary: true })).toBe('binary');
+    expect(kind('pass\ufffdword')).toBe('binary');
+    expect(kind('password\nnotes: -----BEGIN here')).toBe('login');
+    expect(kind('')).toBe('login');
   });
 });

@@ -1,4 +1,4 @@
-import type { Credentials, Entry, Snapshot, TabContext } from './types';
+import type { Credentials, Entry, EntryDocument, Snapshot, TabContext } from './types';
 
 export function website(raw: string): URL | undefined {
   try {
@@ -24,6 +24,15 @@ export function pathMatchesHost(path: string, hostname: string): boolean {
 
 export function credentialMatchesHost(document: Credentials, hostname: string): boolean {
   return document.urls.some(value => website(value)?.hostname === hostname);
+}
+
+// Key files never have a password, and entries that are not text cannot make a
+// round trip through JSON. Clients without these markers still send the lossy
+// text, so recognize it here before anything can save it back.
+export function documentKind(document: EntryDocument): 'key' | 'binary' | 'login' {
+  const contents = document.contents ?? '';
+  if (document.key || contents.includes('\0') || /^\s*(-----BEGIN |PuTTY-User-Key-File-)/.test(contents)) return 'key';
+  return document.binary || contents.includes('\ufffd') ? 'binary' : 'login';
 }
 
 export function parseDocument(contents: string): Credentials {
@@ -167,10 +176,10 @@ export function validateEntry(path: string): boolean {
 
 export function entriesFor(snapshot: Snapshot, query: string, scope: 'all' | 'site' = 'all'): Entry[] {
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  return snapshot.entries.map(({ path }) => {
+  return snapshot.entries.map(({ path, key }) => {
     const parts = path.split('/');
     const title = parts.pop() ?? path;
-    return { path, title, folder: parts.join('/'), matched: snapshot.matches.includes(path) };
+    return { path, title, folder: parts.join('/'), matched: snapshot.matches.includes(path), ...(key ? { key } : {}) };
   }).filter(entry => (scope === 'all' || entry.matched) && terms.every(term => entry.path.toLocaleLowerCase().includes(term)))
     .sort((a, b) => Number(b.matched) - Number(a.matched) || a.path.localeCompare(b.path));
 }

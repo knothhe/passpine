@@ -44,10 +44,39 @@ Windows 客户端以 GUI 子系统构建，暂不支持命令行：在终端中�
 | `edit` | 用 `$EDITOR`（默认 `vi`）编辑 |
 | `generate [-n] [-c] [-q] [-i \| -f]` | 生成密码，默认 25 位 |
 | `rm [-r] [-f]`、`mv [-f]`、`cp [-f]` | 删除、移动、复制条目或文件夹 |
+| `key import [-f]`、`key export [-f]` | 原样导入、导出密钥和证书文件，见[密钥文件](#密钥文件) |
 | `otp [code] [-c]` | 输出 TOTP 验证码，兼容 pass-otp 的 `otpauth://` 行 |
 | `git ...` | 在密码库目录中运行 Git |
 
-与 pass 的差异：
+## 密钥文件
+
+`key` 是 Passpine 增加的命令，用来把已有的私钥、公钥和证书文件存进密码库，再一字节不差地取回。这里的密钥是密码库的**内容**，与解锁密码库的恢复私钥无关。
+
+```sh
+# 导入：以 / 结尾表示放入文件夹，沿用文件名
+passpine key import ~/.ssh/id_ed25519 keys/laptop/
+passpine key import ~/.ssh/id_ed25519.pub keys/laptop/
+passpine key import signing.p12 keys/codesign.p12
+some-command | passpine key import - keys/update.key
+
+# 导出：目标可以是文件、已有目录或标准输出
+passpine key export keys/laptop/id_ed25519 ~/.ssh/
+passpine key export keys/codesign.p12 - | openssl pkcs12 -info -noout
+```
+
+- 每个文件对应一个普通的 `.gpg` 条目，内容不做任何转换或封装，末尾有无换行、CRLF 和二进制内容均保留。原版 `pass show keys/codesign.p12 > signing.p12` 可取回同样的字节。
+- 导入只读取原文件，不修改或删除它。单个文件上限 4 MiB，超出时报错，不会截断。
+- 默认不覆盖：条目已存在时导入失败，目标文件已存在时导出失败，退出码非零；`-f` 明确替换。提示信息写入标准错误，标准输出只有导出的内容。
+- 在 macOS / Linux 上，导出文件的权限为 0600，包括公钥。未使用 `-f` 时直接写入新文件；`-f` 先在同一目录写入仅当前用户可读的临时文件，再替换目标，保证中断时旧文件仍完整。
+- 公钥与私钥按名称配对：`X` 与 `X.pub`、`X.key` 与 `X.pub` 或 `X.key.pub`。
+- 单行 Base64 或十六进制密钥与随机密码无法区分，条目名称须以 `.key`（私钥）或 `.pub`（公钥）等扩展名结尾。导入文件时会自动补上，从标准输入导入时需自行写明。
+- 未识别为密钥或证书的文本不会导入，其他多行文本仍用 `insert -m`。
+- 私钥没有口令保护时会提示，但不阻止保存。
+
+`insert -m` 和 `show` 仍可原样读写这些内容，`show -c` 仍按 pass 的方式复制指定行。`insert -m` 的输入超过 8 MiB 时现在会报错且不保存；以前会截断。`edit` 拒绝打开非文本条目，`generate -i` 拒绝改写密钥条目。已有名为 `key` 的条目可继续用 `passpine key` 或 `passpine show key` 查看。
+
+## 与 pass 的差异
+
 
 - `init` 不可用。创建密码库、导入私钥均在客户端中完成，命令行沿用客户端保存的受口令保护私钥，不调用系统 GPG。
 - `rm` 及 `mv -f` 覆盖的条目移入 Passpine 回收站，可在客户端中恢复。

@@ -14,6 +14,7 @@ import (
 type editorState struct {
 	open                                                              bool
 	path, originalPath, contents, originalContents, revision, draftID string
+	contentLocked                                                     bool
 	draftSaved                                                        bool
 	draftAttempted                                                    bool
 	showRaw                                                           bool
@@ -98,8 +99,13 @@ func (a *application) editEntry() {
 		return
 	}
 	a.closeGenerator()
-	a.editor = editorState{open: true, path: a.detail.Entry, originalPath: a.detail.Entry, contents: a.detail.Contents, originalContents: a.detail.Contents, revision: a.detail.Revision}
-	a.editor.readFields()
+	a.editor = editorState{open: true, path: a.detail.Entry, originalPath: a.detail.Entry, contents: a.detail.Contents, originalContents: a.detail.Contents, revision: a.detail.Revision, contentLocked: contentLocked(a.detail)}
+	if a.editor.contentLocked {
+		a.editor.ensureIdentity()
+		a.editor.syncPathFields()
+	} else {
+		a.editor.readFields()
+	}
 	a.invalidate()
 }
 func (e *editorState) readFields() {
@@ -319,6 +325,9 @@ func (a *application) editorView(c *ui.Context) {
 		if a.editor.originalPath != "" {
 			title = a.t("编辑条目")
 		}
+		if a.editor.contentLocked {
+			title = a.t("重命名或移动")
+		}
 		ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(12).Children(func() {
 			ui.Row(c).Grow(1).MinWidth(0).Height(32).AlignItems(ui.Center).Children(func() {
 				components.Text(c, title).FontSize(scaledFontSize(c, 22)).Bold()
@@ -345,7 +354,9 @@ func (a *application) editorView(c *ui.Context) {
 						a.editor.setPath(a.editor.folder, a.editor.name)
 					}
 				})
-				if a.editor.showRaw {
+				if a.editor.contentLocked {
+					a.lockedContentNote(c)
+				} else if a.editor.showRaw {
 					components.Text(c, a.t("完整内容")).FontSize(scaledFontSize(c, 12)).TextColor(c.Theme().TextMuted)
 					if textBox(c, &a.editor.contents, components.TextBoxOptions{Multiline: true}).FillWidth().Height(230).Label(a.t("完整条目内容")).Changed() {
 						a.editor.draftSaved = false
@@ -426,7 +437,7 @@ func (a *application) editorView(c *ui.Context) {
 			if a.editor.showRaw {
 				label = a.t("表单模式")
 			}
-			if components.Button(c, label, components.ButtonGhost).Disabled(a.editorBusy() || !a.editor.customFieldsValid()).Clicked() {
+			if !a.editor.contentLocked && components.Button(c, label, components.ButtonGhost).Disabled(a.editorBusy() || !a.editor.customFieldsValid()).Clicked() {
 				if a.editor.showRaw {
 					a.editor.readFields()
 					a.editor.showRaw = false
@@ -434,7 +445,7 @@ func (a *application) editorView(c *ui.Context) {
 					a.editor.showRaw = true
 				}
 			}
-			if components.Button(c, a.t("保存草稿"), components.ButtonGhost).Disabled(a.busy || a.editor.path == "" || a.editor.draftSaved || !a.editor.customFieldsValid()).Clicked() {
+			if !a.editor.contentLocked && components.Button(c, a.t("保存草稿"), components.ButtonGhost).Disabled(a.busy || a.editor.path == "" || a.editor.draftSaved || !a.editor.customFieldsValid()).Clicked() {
 				a.saveDraft()
 			}
 			ui.Spacer(c)
@@ -538,7 +549,7 @@ func (a *application) closeEditor() {
 	a.invalidate()
 }
 func (a *application) saveDraft() {
-	if a.busy || !a.editor.customFieldsValid() {
+	if a.busy || a.editor.contentLocked || !a.editor.customFieldsValid() {
 		return
 	}
 	identity := a.editor.ensureIdentity()
@@ -559,7 +570,7 @@ func (a *application) saveEntry() {
 		a.errorText = a.editorFieldValidationMessage()
 		return
 	}
-	if strings.TrimSpace(e.path) == "" || strings.TrimSpace(e.contents) == "" {
+	if strings.TrimSpace(e.path) == "" || !e.contentLocked && strings.TrimSpace(e.contents) == "" {
 		a.errorText = a.t("请填写条目名称与密码。")
 		return
 	}

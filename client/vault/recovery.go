@@ -23,6 +23,13 @@ type RecoveryRecord struct {
 	CreatedAt   time.Time `json:"createdAt"`
 }
 
+// storedRecord is the encrypted form of a record. Records written before
+// binary support only have the raw text.
+type storedRecord struct {
+	RecoveryRecord
+	Binary []byte `json:"binary,omitempty"`
+}
+
 func validateRecoveryID(id string) error {
 	if len(id) != 32 {
 		return ErrPath
@@ -51,7 +58,13 @@ func (v *Vault) recoveryKeys(keys openpgp.EntityList) ([]*openpgp.Entity, error)
 }
 
 func (v *Vault) encryptRecord(record RecoveryRecord, keys openpgp.EntityList) ([]byte, error) {
-	raw, e := json.Marshal(record)
+	stored := storedRecord{RecoveryRecord: record}
+	if !IsText(record.Raw) {
+		// JSON strings replace invalid UTF-8, which would corrupt binary keys.
+		stored.Raw, stored.Binary = "", []byte(record.Raw)
+		defer wipe(stored.Binary)
+	}
+	raw, e := json.Marshal(stored)
 	if e != nil {
 		return nil, e
 	}
@@ -76,9 +89,14 @@ func (v *Vault) readRecovery(id string, keys openpgp.EntityList) (RecoveryRecord
 		return RecoveryRecord{}, e
 	}
 	defer wipe(raw)
-	var record RecoveryRecord
-	if e = json.Unmarshal(raw, &record); e != nil {
-		return record, e
+	var stored storedRecord
+	if e = json.Unmarshal(raw, &stored); e != nil {
+		return RecoveryRecord{}, e
+	}
+	record := stored.RecoveryRecord
+	if stored.Binary != nil {
+		record.Raw = string(stored.Binary)
+		wipe(stored.Binary)
 	}
 	if record.ID != id || (record.Kind != "draft" && record.Kind != "trash") {
 		return RecoveryRecord{}, errors.New("invalid recovery record")

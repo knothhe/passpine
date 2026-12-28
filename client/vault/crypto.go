@@ -221,7 +221,7 @@ func encrypt(raw []byte, keys []*openpgp.Entity) ([]byte, error) {
 		return nil, errors.New("no recipients configured")
 	}
 	if len(raw) > maxPlaintextSize {
-		return nil, errors.New("entry exceeds size limit")
+		return nil, ErrTooLarge
 	}
 	var encrypted bytes.Buffer
 	w, e := openpgp.Encrypt(&encrypted, keys, nil, &openpgp.FileHints{IsBinary: true}, cryptoConfig())
@@ -261,7 +261,7 @@ func decrypt(data []byte, keys openpgp.EntityList) ([]byte, error) {
 	}
 	if len(plain) > maxPlaintextSize {
 		wipe(plain)
-		return nil, errors.New("entry exceeds size limit")
+		return nil, ErrTooLarge
 	}
 	if message.IsSigned && message.SignatureError != nil {
 		wipe(plain)

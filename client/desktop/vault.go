@@ -45,6 +45,9 @@ func (a *application) listView(c *ui.Context) {
 					}
 				}
 			}
+			if !a.batch.active && iconButton(c, lucide.FileKey(), a.t("导入密钥文件"), components.ButtonGhost).Tooltip(a.t("导入密钥文件")).Disabled(a.keys.picking != nil).Clicked() {
+				a.importKeyFiles()
+			}
 			if !a.batch.active && iconButton(c, lucide.Plus(), a.t("新建条目"), components.ButtonGhost).Tooltip(a.t("新建条目")).Clicked() {
 				a.newEntry()
 			}
@@ -91,7 +94,8 @@ func (a *application) listView(c *ui.Context) {
 				e := a.filtered[i]
 				row := ui.Row(c).FillWidth().MinHeight(m.rowHeight).Padding(m.rowPadY, 9).AlignItems(ui.Center).Gap(8).Radius(c.Theme().Radius).Label(a.t("账号 %s", e.Path))
 				selected := e.Path == a.selected
-				showCopy := row.Hovered() || row.FocusWithin() || i == a.selectedIndex && a.list.Focused(c)
+				isKey := a.isKeyEntry(e)
+				showCopy := !isKey && (row.Hovered() || row.FocusWithin() || i == a.selectedIndex && a.list.Focused(c))
 				if selected {
 					if isMonochromePalette(c.Theme()) {
 						row.Background(c.Theme().Selection)
@@ -109,6 +113,11 @@ func (a *application) listView(c *ui.Context) {
 					ui.Box(c).Size(28, 28).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 						if selected && !showCopy {
 							components.Icon(c, lucide.ChevronRight()).Size(14, 14).TextColor(c.Theme().TextMuted)
+						} else if isKey {
+							components.Icon(c, lucide.FileKey()).Size(14, 14).TextColor(c.Theme().TextMuted)
+						}
+						if isKey {
+							return
 						}
 						copy := iconButton(c, lucide.Copy(), a.t("复制密码 %s", e.Name), components.ButtonGhost).Key("copy-entry").Absolute().Left(0).Top(0).Size(28, 28).Disabled(a.busy && !a.detailReadPending())
 						if !showCopy {
@@ -156,6 +165,10 @@ func (a *application) detailView(c *ui.Context) {
 	if pending.Pending {
 		path = pending.DisplayEntry
 	}
+	key := d.Key
+	if pending.Pending {
+		key = pending.Key
+	}
 	components.ScrollView(c, components.ScrollViewOptions{}).Key("detail-scroll").Label(a.t("条目详情")).TrackScroll(&a.detailScroll).Fill().Children(func() {
 		ui.Column(c).FillWidth().AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Key("entry-detail").FillWidth().MaxWidth(808).Padding(24).Children(func() {
@@ -169,7 +182,7 @@ func (a *application) detailView(c *ui.Context) {
 						}
 						// Keep this short read-only phase visually unchanged. Consume
 						// clicks here without applying them to the retained account.
-						if iconButton(c, revealIcon, revealLabel, components.ButtonGhost).Tooltip(revealLabel).Clicked() && !pending.Pending {
+						if key == nil && iconButton(c, revealIcon, revealLabel, components.ButtonGhost).Tooltip(revealLabel).Clicked() && !pending.Pending {
 							a.reveal = !allRevealed
 							a.revealedFields = nil
 						}
@@ -181,6 +194,11 @@ func (a *application) detailView(c *ui.Context) {
 						}
 					})
 				})
+				if key != nil {
+					a.keyDetail(c, path, *key, pending.Pending)
+					a.detailMetadata(c, path)
+					return
+				}
 				website := d.URL
 				if pending.Pending {
 					for _, field := range pending.Fields {

@@ -2,8 +2,8 @@ import { useCopy, useLanguage } from './LanguageProvider';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig, useIsPresent, useReducedMotion } from 'motion/react';
 import { AlertDialog, Badge, Button, Flex, Heading, IconButton, Separator, Spinner, Text, TextField } from '@radix-ui/themes';
-import { ArrowDownToLine, Check, CircleAlert, Copy, Eye, EyeOff, Globe2, KeyRound, Link2, Link2Off, LockKeyhole, Pencil, Plus, RefreshCw, Search, Settings2, Trash2, X } from 'lucide-react';
-import { additionalFieldIndices, entriesFor, parseDocument, sameTab } from '../lib/model';
+import { ArrowDownToLine, Check, CircleAlert, Copy, Eye, EyeOff, FileKey2, Globe2, KeyRound, Link2, Link2Off, LockKeyhole, Pencil, Plus, RefreshCw, Search, Settings2, Trash2, X } from 'lucide-react';
+import { additionalFieldIndices, documentKind, entriesFor, parseDocument, sameTab } from '../lib/model';
 import { errorMessage } from '../lib/errors';
 import type { Client, Entry, EntryDocument, FillResult, SessionStatus, Snapshot, TabContext } from '../lib/types';
 import { ActionIcon, ApplicationIcon, CustomDetailField, PageHeader, SecretField } from './Primitives';
@@ -272,12 +272,14 @@ function VaultApp({ client: sourceClient }: { client: Client }) {
     await refresh(); setNotice({ text: (entry.matched ? copy.accounts.dissociatedWebsite : copy.accounts.associatedWebsite)(snapshot.tab.hostname) });
   });
   const newAccount = () => void run(async () => { if (!snapshot?.configured || editor) return; await ensureUnlocked(snapshot.vaultId); setEditor({ vaultId: snapshot.vaultId, creationTab: snapshot.tab }); });
+  const kind = detail && documentKind(detail);
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
       if (editor || deleteOpen || fillChoice || window.document.hidden) return;
       const binding = shortcuts.find(item => matchesPopupShortcut(event, item.shortcut));
       if (!binding || busy && binding.action !== 'search') return;
-      if (['copy', 'fill', 'edit'].includes(binding.action) && !detail) return;
+      if (['copy', 'fill', 'edit'].includes(binding.action) && (!detail || kind === 'key')) return;
+      if (binding.action === 'edit' && kind !== 'login') return;
       event.preventDefault();
       if (binding.action === 'search') { cancelDetails(); setTimeout(() => window.document.querySelector<HTMLInputElement>('.search-section input')?.focus(), 0); }
       else if (binding.action === 'new') newAccount();
@@ -290,7 +292,7 @@ function VaultApp({ client: sourceClient }: { client: Client }) {
     };
     window.addEventListener('keydown', handle); return () => window.removeEventListener('keydown', handle);
   });
-  const document = detail ? parseDocument(detail.contents) : undefined;
+  const document = detail && kind !== 'key' ? parseDocument(detail.contents) : undefined;
   const detailEntry = detail?.entry ?? detailTarget?.entry;
   const page: PopupView = editor ? 'editor' : detailEntry ? 'detail' : 'list';
   const [navigation, setNavigation] = useState<{ page: PopupView; direction: number }>({ page, direction: 1 });
@@ -318,10 +320,14 @@ function VaultApp({ client: sourceClient }: { client: Client }) {
     <div className="popup-pages"><AnimatePresence initial={false} mode="sync" custom={navigation.direction}><PopupPage key={page} view={page} direction={navigation.direction} listScroll={listScroll.current} returnEntry={returnEntry.current}>
     {editor ? <EditorForm client={client} value={editor} defaultURL={editor.creationTab ? new URL(editor.creationTab.url).origin : ''} close={() => setEditor(undefined)} saved={async linkedHost => { setEditor(undefined); cancelDetails(); await refresh(); setNotice({ text: linkedHost ? copy.editor.savedAndLinked(linkedHost) : copy.vault.encryptedSave }); }}/>
     : detailEntry ? <>
-      <PageHeader title={copy.accounts.details} back={cancelDetails}><Button size="1" className="detail-fill-action" aria-label={copy.accounts.fillCredentials} title={snapshot?.tab ? copy.accounts.fillCredentials : copy.accounts.openWebsiteFirst} disabled={busy || !detail || !snapshot?.tab} onClick={() => detail && fill(detail.entry)}><ArrowDownToLine size={14}/><span>{copy.accounts.fillCredentials}</span></Button><ActionIcon label={copy.accounts.edit} disabled={!detail || busy} onClick={() => detail && setEditor({ vaultId: detail.vaultId, original: detail })}><Pencil size={16}/></ActionIcon><ActionIcon label={copy.accounts.delete} disabled={!detail || busy} onClick={() => setDeleteOpen(true)}><Trash2 size={16}/></ActionIcon></PageHeader>
+      <PageHeader title={kind === 'key' || !detail && detailEntry.key ? copy.keyFiles.title : copy.accounts.details} back={cancelDetails}>{kind !== 'key' && <><Button size="1" className="detail-fill-action" aria-label={copy.accounts.fillCredentials} title={snapshot?.tab ? copy.accounts.fillCredentials : copy.accounts.openWebsiteFirst} disabled={busy || !detail || !snapshot?.tab} onClick={() => detail && fill(detail.entry)}><ArrowDownToLine size={14}/><span>{copy.accounts.fillCredentials}</span></Button><ActionIcon label={kind === 'binary' ? copy.keyFiles.notEditable : copy.accounts.edit} disabled={!detail || busy || kind === 'binary'} onClick={() => detail && setEditor({ vaultId: detail.vaultId, original: detail })}><Pencil size={16}/></ActionIcon></>}<ActionIcon label={copy.accounts.delete} disabled={!detail || busy} onClick={() => setDeleteOpen(true)}><Trash2 size={16}/></ActionIcon></PageHeader>
       <main className="screen-content detail-content" aria-busy={!detail}>
         <div className="entry-summary"><div className="entry-text"><span className="entry-path" title={detailEntry.path}>{detailEntry.folder || copy.common.vault}</span><Heading as="h2" size="2" title={detailEntry.title}>{detailEntry.title}</Heading></div></div>
         <div className="detail-content-swap"><AnimatePresence initial={false}>{!detail && <motion.div className="detail-loading-layer" key="loading" exit={{ opacity: 0 }} transition={{ duration: .1 }}><DetailSkeleton/></motion.div>}</AnimatePresence>
+        {detail && kind === 'key' && <motion.div className="detail-data-layer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .1 }}>
+          <div className="credential-card key-file-card"><FileKey2 size={20} aria-hidden="true"/><div><Text as="div" size="2" weight="medium">{copy.keyFiles.roles[detail.key?.role ?? 'other']}</Text>{detail.key && <Text as="div" size="1" color="gray">{[detail.key.format, detail.key.algorithm, copy.keyFiles.size(detail.key.size)].filter(Boolean).join(' · ')}</Text>}</div></div>
+          <Text as="p" size="2" color="gray" className="key-file-note">{copy.keyFiles.manageInClient}</Text>
+        </motion.div>}
         {detail && document && <motion.div className="detail-data-layer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .1 }}>
         <div className="credential-card">
           <SecretField label={copy.common.username} value={document.username || copy.common.notSet} onCopy={document.username ? () => copyCredential('username') : undefined}/>
@@ -342,6 +348,7 @@ function VaultApp({ client: sourceClient }: { client: Client }) {
           })}
         </div>
         {snapshot?.tab && <Button className="detail-associate" variant="ghost" size="1" disabled={busy} title={(detail.entry.matched ? copy.accounts.dissociateWebsite : copy.accounts.associateWebsite)(snapshot.tab.hostname)} onClick={() => associate(detail.entry)}>{detail.entry.matched ? <Link2Off size={14}/> : <Link2 size={14}/>}<span className="truncate">{detail.entry.matched ? copy.accounts.dissociateCurrentWebsite : copy.accounts.associateWebsite(snapshot.tab.hostname)}</span></Button>}
+        {kind === 'binary' && <Text as="p" size="1" color="gray" className="key-file-note">{copy.keyFiles.notEditable}</Text>}
         {document.notes && <div className="detail-notes"><Text as="div" size="1" color="gray" className="credential-label">{copy.common.notes}</Text><Text as="p" size="2" className="notes">{document.notes}</Text></div>}
         </motion.div>}</div>
       </main>

@@ -194,7 +194,7 @@ func (c *command) insert(args []string) error {
 	case multiline:
 		fmt.Fprintln(c.stdout, c.t("输入 %s 的内容，完成后按 Ctrl+D：", name))
 		fmt.Fprintln(c.stdout)
-		if contents, err = io.ReadAll(io.LimitReader(c.stdin, 8<<20)); err != nil {
+		if contents, err = c.readContents(c.stdin); err != nil {
 			return err
 		}
 	case echo:
@@ -271,6 +271,9 @@ func (c *command) edit(args []string) error {
 	doc, err := v.Read(name)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
+	}
+	if !vault.IsText(doc.Raw) {
+		return c.fail("%s 包含二进制内容，文本编辑器会损坏它。请使用 %s key export 导出。", name, c.program)
 	}
 	base, memory := plaintextDirectory()
 	if !memory {
@@ -384,6 +387,9 @@ func (c *command) generate(args []string) error {
 		doc, err := v.Read(name)
 		if err != nil {
 			return err
+		}
+		if doc.Key != nil {
+			return c.fail("%s 是密钥文件条目，不能替换其中的密码。", name)
 		}
 		if _, rest, ok := strings.Cut(doc.Raw, "\n"); ok {
 			contents = password + "\n" + rest

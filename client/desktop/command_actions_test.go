@@ -46,7 +46,7 @@ func TestPaletteSearchIsBilingualRankedAndDoesNotIndexSecrets(t *testing.T) {
 func TestPaletteCommandsKeepOrderAndLocalizedMetadataAcrossStateChanges(t *testing.T) {
 	a := fixture()
 	before := paletteCommandIDs(a.paletteCommands())
-	if len(before) != 18 {
+	if len(before) != 20 {
 		t.Fatalf("got %d commands", len(before))
 	}
 	a.busy, a.state.Locked = true, true

@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { PassPineError, errorMessage } from '../src/lib/errors';
-import { associationKey, parseDocument, pathMatchesHost, sameTab, tabContext } from '../src/lib/model';
+import { associationKey, documentKind, parseDocument, pathMatchesHost, sameTab, tabContext } from '../src/lib/model';
 import { fillPage } from '../src/lib/fill';
 import { nativeRequest, trustedSender, validUIRequest } from '../src/lib/protocol';
 import { NativeConnection } from '../src/lib/native';
@@ -83,7 +83,8 @@ export default defineBackground(() => {
       // The canonical scope takes priority. For conflicting legacy aliases,
       // retain an explicit unlink until the user links this account again.
       const linked = values[0] ?? (values.includes(false) ? false : values.find(value => value !== undefined));
-      return (linked ?? pathMatchesHost(entry.path, context.hostname)) ? entry.path : undefined;
+      // Key files are not accounts, whatever folder they are stored in.
+      return (linked ?? (!entry.key && pathMatchesHost(entry.path, context.hostname))) ? entry.path : undefined;
     }))).filter((value): value is string => !!value) : [];
     native.assertCurrent();
     return { ...state, entries, capabilities: state.capabilities ?? [], tab: context, matches, associationVersion: revision };
@@ -131,6 +132,7 @@ export default defineBackground(() => {
     if (request.action === 'fill') {
       const context = await currentTab(request.tab);
       const detail = await native.request<EntryDocument>({ protocol: PROTOCOL, action: 'fetch', vaultId: request.vaultId, entry: request.entry, purpose: 'fill', interactive: true });
+      if (documentKind(detail) === 'key') throw new PassPineError('key_entry');
       const credentials = parseDocument(detail.contents);
       await currentTab(request.tab);
       native.assertCurrent();

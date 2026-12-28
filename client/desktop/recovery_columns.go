@@ -170,7 +170,7 @@ func (a *application) resumeRecovery(item app.RecoveryItem) {
 			if path == "" {
 				path = d.Entry
 			}
-			a.editor = editorState{open: true, path: path, originalPath: d.OriginalEntry, contents: d.Contents, originalContents: d.Contents, revision: d.Revision, draftID: item.ID, draftSaved: true}
+			a.editor = editorState{open: true, path: path, originalPath: d.OriginalEntry, contents: d.Contents, originalContents: d.Contents, revision: d.Revision, draftID: item.ID, draftSaved: true, showRaw: d.Key != nil}
 			a.editor.readFields()
 			a.navigate("entries", "")
 		})

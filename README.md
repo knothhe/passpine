@@ -30,6 +30,8 @@ See the [installation guide](docs/install-local.md) for platform requirements, b
 2. Export and verify your recovery private key. Keep backups of your vault and recovery key, and store your passphrase safely.
 3. Enable Git sync or browser integration in settings as needed. Keep the desktop app running when using the extension.
 
+The vault can also store private keys, public keys and certificate files unchanged and export them when needed. See [storing key files](docs/desktop-settings.md#存储密钥文件) (in Chinese).
+
 A pass-compatible CLI is available on macOS and Linux, for example `passpine show -c email/work`. See the [CLI guide](docs/cli.md).
 
 ## Development

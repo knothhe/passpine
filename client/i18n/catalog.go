@@ -27,6 +27,10 @@ const CLIHelp = `用法：
       复制
   %[1]s otp [-c] 条目名称
       显示当前 TOTP 验证码
+  %[1]s key import [-f] 文件|- [条目名称]
+      将密钥或证书文件原样存入密码库
+  %[1]s key export [-f] 条目名称 文件|目录|-
+      将密钥或证书原样导出为文件
   %[1]s git Git 命令参数…
       在密码库中运行 Git
   %[1]s cli install [--pass-alias] [--dir 目录]
@@ -859,6 +863,10 @@ var english = map[string]string{
       Copy
   %[1]s otp [-c] pass-name
       Show the current TOTP code
+  %[1]s key import [-f] file|- [pass-name]
+      Store a key or certificate file unchanged
+  %[1]s key export [-f] pass-name file|directory|-
+      Export a key or certificate file unchanged
   %[1]s git git-command-args...
       Run Git in the password store
   %[1]s cli install [--pass-alias] [--dir DIRECTORY]

@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/knothhe/passpine/client/deviceunlock"
 	"github.com/knothhe/passpine/client/nativehost"
+	"github.com/knothhe/passpine/client/vault"
 )
 
 // Request is shared by the native UI and the browser native-messaging boundary.
@@ -44,6 +45,7 @@ type Request struct {
 	SyncPreferences        *BrowserSyncPreferences `json:"syncPreferences,omitempty"`
 	SyncOptions            *ConfigSyncOptions      `json:"syncOptions,omitempty"`
 	SyncSpaceID            string                  `json:"syncSpaceId,omitempty"`
+	KeyImports             *[]KeyImport            `json:"keyImports,omitempty"`
 	AssociationScope       string                  `json:"associationScope,omitempty"`
 	AssociationStoreID     string                  `json:"associationStoreId,omitempty"`
 	AssociationOperationID string                  `json:"associationOperationId,omitempty"`
@@ -73,6 +75,8 @@ type Entry struct {
 	Path   string `json:"path"`
 	Name   string `json:"name"`
 	Folder string `json:"folder"`
+	// Key is a hint from the name; the decrypted content decides.
+	Key bool `json:"key,omitempty"`
 }
 
 // RecoveryKeyStage records the last successful recovery-key step on this device.
@@ -157,6 +161,9 @@ type Data struct {
 	Settings                 Settings                         `json:"settings"`
 	Entry                    string                           `json:"entry,omitempty"`
 	Contents                 string                           `json:"contents,omitempty"`
+	Key                      *vault.KeyInfo                   `json:"key,omitempty"`
+	Binary                   bool                             `json:"binary,omitempty"`
+	KeyFiles                 []KeyFile                        `json:"keyFiles,omitempty"`
 	Revision                 string                           `json:"revision,omitempty"`
 	Password                 string                           `json:"password,omitempty"`
 	Username                 string                           `json:"username,omitempty"`

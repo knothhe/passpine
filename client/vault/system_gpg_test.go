@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
+
+	"github.com/knothhe/passpine/client/internal/keyfixture"
 )
 
 func isolatedSystemGPG(t *testing.T) func([]byte, ...string) []byte {
@@ -240,5 +242,23 @@ func TestSystemGPGRejectsOversizedExport(t *testing.T) {
 	defer cancel()
 	if data, err := runSystemGPG(ctx, filename, nil, "--export"); err == nil || len(data) != 0 {
 		t.Fatal("accepted an oversized GPG key export")
+	}
+}
+
+// pass runs "gpg -d" on the entry file, so the output must be the exact file.
+func TestSystemGPGDecryptsKeyFilesUnchanged(t *testing.T) {
+	run := isolatedSystemGPG(t)
+	source := newFixture(t)
+	backup, err := source.ExportSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wipe(backup)
+	run(backup, "--import")
+	for _, file := range keyfixture.Files(t) {
+		mustSave(t, source, file.Name, string(file.Data), "")
+		if out := run(nil, "--passphrase", testPassphrase, "-d", filepath.Join(source.config.Directory, file.Name+".gpg")); !bytes.Equal(out, file.Data) {
+			t.Errorf("%s: GnuPG returned different content", file.Name)
+		}
 	}
 }

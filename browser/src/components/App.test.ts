@@ -160,6 +160,52 @@ describe('account list keyboard navigation', () => {
   });
 });
 
+describe('key file entries', () => {
+  async function open(document: Partial<EntryDocument>, key: boolean) {
+    const requests: UIRequest[] = [];
+    const state: Snapshot = { configured: true, vaultId: 'first', vaultName: '测试密码库', locked: false, entriesVersion: 1, capabilities: [], entries: [{ path: 'example.test/entry', name: 'entry', folder: 'example.test', key }], matches: [], tab: { id: 1, url: 'https://example.test', hostname: 'example.test', secure: true } };
+    const client: Client = { demo: true, openOptions: async () => {}, copy: async () => {}, async request<T>(request: UIRequest): Promise<T> {
+      requests.push(request);
+      return (request.action === 'fetch' ? { contents: '', revision: 'revision', ...document } : { ...state }) as T;
+    } };
+    await render(client);
+    if (key) {
+      expect(container.querySelector('button[aria-label="复制密码 entry"]')).toBeNull();
+      expect(container.querySelector('button[aria-label="更多操作 entry"]')).toBeNull();
+      await act(async () => container.querySelector<HTMLButtonElement>('button[data-entry-path]')!.click());
+    } else await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="查看 entry"]')!.click());
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)); });
+    return requests;
+  }
+  const press = (key: string) => act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, altKey: true, bubbles: true, cancelable: true })));
+
+  it.each([
+    ['a marked entry', { key: { role: 'private', format: 'OpenSSH', algorithm: 'Ed25519', size: 400 } }, true],
+    ['an entry identified after decryption', { key: { role: 'private', format: 'OpenSSH', algorithm: 'Ed25519', size: 400 } }, false],
+    ['contents from an older client', { contents: '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n' }, false],
+  ] as const)('shows %s without account actions', async (_, document, marked) => {
+    localStorage.setItem('popupShortcuts', JSON.stringify([{ id: 'copy', action: 'copy', shortcut: 'Alt+C' }, { id: 'fill', action: 'fill', shortcut: 'Alt+F' }, { id: 'edit', action: 'edit', shortcut: 'Alt+E' }]));
+    const requests = await open(document, marked);
+    const page = container.querySelector('[data-popup-page="detail"]')!;
+    expect(page.textContent).toContain('请在桌面客户端中查看、复制或导出');
+    expect(page.textContent).not.toContain('BEGIN PRIVATE KEY');
+    for (const label of ['填充账号与密码', '编辑账号', '显示密码', '复制密码']) expect(page.querySelector(`button[aria-label="${label}"]`)).toBeNull();
+    for (const key of ['c', 'f', 'e']) await press(key);
+    expect(container.querySelector('form')).toBeNull();
+    expect(requests.some(request => ['copy', 'fill', 'save'].includes(request.action))).toBe(false);
+  });
+
+  it('keeps entries with bytes it cannot represent read-only', async () => {
+    localStorage.setItem('popupShortcuts', JSON.stringify([{ id: 'edit', action: 'edit', shortcut: 'Alt+E' }]));
+    await open({ contents: 'password\nusername: \ufffd\n', binary: true }, false);
+    const page = container.querySelector('[data-popup-page="detail"]')!;
+    expect(page.textContent).toContain('此条目包含扩展无法完整显示的内容');
+    expect(page.querySelector('button[aria-label="复制密码"]')).not.toBeNull();
+    await press('e');
+    expect(container.querySelector('form')).toBeNull();
+  });
+});
+
 describe('create an account from a locked popup', () => {
   it('places icon-only creation beside the domain and executes a stored custom shortcut through unlock', async () => {
     localStorage.setItem('popupShortcuts', JSON.stringify([{ id: 'new', action: 'new', shortcut: 'Alt+N' }]));

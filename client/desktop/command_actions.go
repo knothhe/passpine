@@ -29,6 +29,8 @@ func paletteCommandSources() []paletteCommand {
 		{id: "copy-password", label: "复制密码", description: "复制当前条目的密码，并按设置自动清理", group: "操作", icon: lucide.KeyRound()},
 		{id: "copy-username", label: "复制用户名", description: "复制当前条目的用户名", group: "操作", icon: lucide.User()},
 		{id: "edit", label: "编辑当前条目", description: "修改当前条目的账号、密码及其他字段", group: "操作", icon: lucide.FilePenLine()},
+		{id: "import-keys", label: "导入密钥文件", description: "将私钥、公钥或证书文件原样加密保存为条目", group: "操作", icon: lucide.FileKey()},
+		{id: "export-key", label: "导出密钥文件", description: "将当前密钥条目原样导出为文件", group: "操作", icon: lucide.FileDown()},
 		{id: "lock", label: "锁定密码库", description: "结束当前解锁会话，隐藏密码与账号详情", group: "操作", shortcut: modifier + "+Shift+L", icon: lucide.LockKeyhole()},
 		{id: "all-entries", label: "全部条目", description: "回到密码库，清除文件夹与搜索筛选", group: "前往", icon: lucide.KeyRound()},
 		{id: "drafts", label: "加密草稿", description: "查看并继续编辑已保存的加密草稿", group: "前往", icon: lucide.FilePenLine()},
@@ -113,6 +115,7 @@ var paletteCommandAliases = map[string]string{
 	"search": "find lookup 搜索 查找 查找密码", "new": "create add account 新增 添加 新建账号",
 	"copy-password": "clipboard credential secret 拷贝 复制密码", "copy-username": "clipboard login email account 拷贝 登录名 邮箱",
 	"edit": "change modify entry 编辑 修改", "lock": "secure session 锁屏 锁定",
+	"import-keys": "add ssh pem p12 certificate private public key file 私钥 公钥 证书 备份", "export-key": "save ssh pem p12 certificate private public key file 私钥 公钥 证书 取回",
 	"all-entries": "home list all entries 主页 首页 全部", "drafts": "draft recovery 恢复 草稿",
 	"trash": "recycle bin deleted recovery restore 恢复 删除 回收站", "open-vault": "create vault open folder 打开 新建密码库 创建密码库",
 	"settings": "preferences general appearance theme language font dark light shortcut 外观 主题 语言 字号 深色 浅色 快捷键",
@@ -130,7 +133,7 @@ func (a *application) paletteCommandDisabled(id string) string {
 		return a.t("请先设置密码库")
 	}
 	switch id {
-	case "copy-password", "copy-username", "edit":
+	case "copy-password", "copy-username", "edit", "export-key":
 		if a.state.Locked {
 			return a.t("请先解锁密码库")
 		}
@@ -146,6 +149,9 @@ func (a *application) paletteCommandDisabled(id string) string {
 		if id == "copy-password" && a.detail.Password == "" {
 			return a.t("当前条目没有密码")
 		}
+		if id == "export-key" && a.detail.Key == nil {
+			return a.t("当前条目不是密钥文件")
+		}
 		if id == "copy-username" && a.detail.Username == "" {
 			return a.t("当前条目没有用户名")
 		}
@@ -156,7 +162,7 @@ func (a *application) paletteCommandDisabled(id string) string {
 		if a.editor.open && a.editorBusy() {
 			return a.t("请等待当前操作完成")
 		}
-	case "new", "open-vault":
+	case "new", "open-vault", "import-keys":
 		if a.busy {
 			return a.t("请等待当前操作完成")
 		}
@@ -193,6 +199,10 @@ func (a *application) executePaletteCommand(id string) bool {
 		a.newEntry()
 	case "edit":
 		a.editEntry()
+	case "import-keys":
+		a.importKeyFiles()
+	case "export-key":
+		a.exportKeyEntry()
 	case "copy-password":
 		if a.service == nil {
 			return false

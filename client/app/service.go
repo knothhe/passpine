@@ -84,6 +84,7 @@ type Service struct {
 	cancelVault               atomic.Pointer[vault.Vault]
 	cachedEntries             []vault.Entry
 	cachedFolders             []string
+	cachedKeys                map[string]bool
 	cachedAt                  time.Time
 	folderUndos               map[string]folderUndoReceipt
 }
@@ -424,6 +425,11 @@ func (s *Service) snapshotWithEntries(includeEntries bool) Data {
 			if time.Since(s.cachedAt) > 2*time.Second {
 				list, folders, e := s.active.ListMetadataWithFolders()
 				if e == nil {
+					paths := make([]string, len(list))
+					for i, entry := range list {
+						paths[i] = entry.Path
+					}
+					s.cachedKeys = vault.KeyNameHints(paths)
 					if !sameEntries(s.cachedEntries, list) || !slices.Equal(s.cachedFolders, folders) {
 						s.entriesVersion++
 					}
@@ -434,7 +440,7 @@ func (s *Service) snapshotWithEntries(includeEntries bool) Data {
 			}
 			d.Folders = append([]string{}, s.cachedFolders...)
 			for _, v := range s.cachedEntries {
-				d.Entries = append(d.Entries, Entry{Path: v.Path, Name: v.Name, Folder: v.Folder})
+				d.Entries = append(d.Entries, Entry{Path: v.Path, Name: v.Name, Folder: v.Folder, Key: s.cachedKeys[v.Path]})
 			}
 			sort.SliceStable(d.Entries, func(i, j int) bool {
 				return d.Entries[i].Path < d.Entries[j].Path
@@ -479,7 +485,7 @@ func (s *Service) executeWithBrowserLease(r Request, source string, browserLease
 	// Metadata polling is not user activity. Desktop edits also call Touch,
 	// while browser credential actions are recorded here before taking mu.
 	switch r.Action {
-	case "fetch", "copy", "save", "delete", "move", "create-folder", "cleanup-folders", "undo-cleanup-folders", "trash", "draft", "generate", "copy-generated", "recovery", "restore", "purge", "unlock", "lock", "switch", "create", "open", "settings", "export", "verify-backup":
+	case "fetch", "copy", "save", "delete", "move", "create-folder", "cleanup-folders", "undo-cleanup-folders", "trash", "draft", "generate", "copy-generated", "recovery", "restore", "purge", "unlock", "lock", "switch", "create", "open", "settings", "export", "verify-backup", "inspect-keys", "import-keys", "export-key":
 		s.lastActivity.Store(time.Now().UnixNano())
 	}
 	if r.Action == "clone" {
@@ -528,7 +534,7 @@ func (s *Service) executeWithBrowserLease(r Request, source string, browserLease
 		extra.DeviceUnlockNotice = s.enrollDevice(r.Passphrase, epoch)
 	}
 	switch r.Action {
-	case "save", "delete", "move", "create-folder", "cleanup-folders", "undo-cleanup-folders", "trash", "restore", "switch", "create", "open", "git-sync", "unlock":
+	case "save", "delete", "move", "create-folder", "cleanup-folders", "undo-cleanup-folders", "trash", "restore", "switch", "create", "open", "git-sync", "unlock", "import-keys":
 		s.entriesVersion++
 		s.cachedAt = time.Time{}
 	}
@@ -552,7 +558,7 @@ func (s *Service) executeWithBrowserLease(r Request, source string, browserLease
 	}
 	if err == nil && s.active != nil {
 		switch r.Action {
-		case "fetch", "copy", "save", "delete", "move", "create-folder", "cleanup-folders", "undo-cleanup-folders", "trash", "draft", "generate", "recovery", "restore":
+		case "fetch", "copy", "save", "delete", "move", "create-folder", "cleanup-folders", "undo-cleanup-folders", "trash", "draft", "generate", "recovery", "restore", "inspect-keys", "import-keys", "export-key":
 			s.active.Activity()
 		}
 	}
@@ -561,7 +567,7 @@ func (s *Service) executeWithBrowserLease(r Request, source string, browserLease
 		out.Status = "error"
 		out.Code, out.Message = classify(err)
 	}
-	if r.Action != "configure" && r.Action != "status" && r.Action != "list" && r.Action != "activity" && r.Action != "browser-associations" {
+	if r.Action != "configure" && r.Action != "status" && r.Action != "list" && r.Action != "activity" && r.Action != "browser-associations" && r.Action != "inspect-keys" {
 		s.log(r.Action, source, out.Status)
 	}
 	if source == "browser" && err == nil && s.onChange != nil {
@@ -598,6 +604,9 @@ func mergeData(out *Data, v Data) {
 	out.Destination = v.Destination
 	out.OriginalEntry = v.OriginalEntry
 	out.Contents = v.Contents
+	out.Key = v.Key
+	out.Binary = v.Binary
+	out.KeyFiles = v.KeyFiles
 	out.Revision = v.Revision
 	out.Password = v.Password
 	out.Username = v.Username
@@ -616,12 +625,22 @@ func mergeData(out *Data, v Data) {
 	}
 }
 func dataDocument(d vault.Document) Data {
-	out := Data{Entry: d.Path, Contents: d.Raw, Revision: d.Revision, Password: d.Password, Username: d.Username, URL: d.URL, Notes: d.Notes}
+	out := Data{Entry: d.Path, Contents: d.Raw, Revision: d.Revision, Password: d.Password, Username: d.Username, URL: d.URL, Notes: d.Notes, Key: d.Key, Binary: !vault.IsText(d.Raw)}
 	if d.OTP != "" {
 		if code, e := vault.TOTP(d.OTP, time.Now()); e == nil {
 			out.OTP = code.Code
 			out.OTPSeconds = code.Remaining
 		}
+	}
+	return out
+}
+
+// sourceDocument withholds key content from the browser extension, which only
+// needs to recognize the entry.
+func sourceDocument(d vault.Document, source string) Data {
+	out := dataDocument(d)
+	if source == "browser" && d.Key != nil {
+		out.Contents = ""
 	}
 	return out
 }
@@ -796,7 +815,7 @@ func (s *Service) dispatch(r Request, source string, epoch uint64) (Data, error)
 			return d, nil
 		}
 		doc, e := s.active.Read(r.Entry)
-		return dataDocument(doc), e
+		return sourceDocument(doc, source), e
 	case "copy":
 		doc, e := s.active.Read(r.Entry)
 		if e != nil {
@@ -804,6 +823,9 @@ func (s *Service) dispatch(r Request, source string, epoch uint64) (Data, error)
 		}
 		if r.Revision != "" && r.Revision != doc.Revision {
 			return Data{}, vault.ErrConflict
+		}
+		if doc.Key != nil && (r.Field != "raw" || source == "browser") {
+			return Data{}, errKeyEntry
 		}
 		d := dataDocument(doc)
 		var text string
@@ -824,6 +846,9 @@ func (s *Service) dispatch(r Request, source string, epoch uint64) (Data, error)
 		case "raw":
 			if source == "browser" {
 				return Data{}, errors.New("invalid field")
+			}
+			if d.Binary {
+				return Data{}, errBinaryEntry
 			}
 			text = d.Contents
 		default:
@@ -846,6 +871,9 @@ func (s *Service) dispatch(r Request, source string, epoch uint64) (Data, error)
 		if r.Mode == "edit" && r.Revision == "" {
 			return Data{}, vault.ErrConflict
 		}
+		if e := s.checkContentEdit(r, source); e != nil {
+			return Data{}, e
+		}
 		var doc vault.Document
 		var e error
 		if r.Destination != "" && r.Destination != r.Entry {
@@ -862,7 +890,13 @@ func (s *Service) dispatch(r Request, source string, epoch uint64) (Data, error)
 			}
 			s.autoSync()
 		}
-		return dataDocument(doc), e
+		return sourceDocument(doc, source), e
+	case "inspect-keys":
+		return s.inspectKeys(r)
+	case "import-keys":
+		return s.importKeys(r)
+	case "export-key":
+		return Data{}, s.exportKey(r)
 	case "delete":
 		rec, e := s.active.Trash(r.Entry, r.Revision)
 		if e == nil {
@@ -1113,6 +1147,24 @@ func classify(e error) (string, string) {
 		return "invalid_path", "名称或目录不安全"
 	case errors.Is(e, vault.ErrPassphrase):
 		return "invalid_passphrase", "私钥口令错误或私钥不可用"
+	case errors.Is(e, vault.ErrTooLarge):
+		return "entry_too_large", "内容超过大小限制，未保存"
+	case errors.Is(e, ErrKeyFileTooLarge):
+		return "too_large", "文件超过 4 MiB，未导入"
+	case errors.Is(e, ErrNotKeyFile):
+		return "not_key", "未识别出密钥或证书内容"
+	case errors.Is(e, errKeyEntry):
+		return "key_entry", "这是密钥文件条目，没有可复制的密码。请打开条目查看或导出"
+	case errors.Is(e, errKeyName):
+		return "key_name", "此密钥需要保留 .key 或 .pub 等扩展名，否则会被当作登录密码"
+	case errors.Is(e, errBinaryEntry):
+		return "binary_entry", "条目包含非文本内容，不能作为文本编辑或复制"
+	case errors.Is(e, errKeyFileRead):
+		return "unreadable", "无法读取所选文件，请检查文件和访问权限"
+	case errors.Is(e, errKeyExport):
+		return "export_failed", "无法写入所选位置，请检查目录和访问权限"
+	case errors.Is(e, ErrFileExists):
+		return "file_exists", "目标位置已有同名文件，未覆盖"
 	case e.Error() == "vault_changed":
 		return "vault_changed", "密码库已切换，请刷新列表"
 	default:
@@ -1214,7 +1266,7 @@ func (s *Service) handleBrowser(raw json.RawMessage) json.RawMessage {
 	default:
 		return encode(Response{RequestID: r.RequestID, Protocol: 1, Status: "error", Code: "unsupported_action"})
 	}
-	if r.BrowserConfiguration != nil || r.Kind != "" || r.Directory != "" || r.KeyFile != "" || r.PublicKeyFile != "" || r.Passphrase != "" || r.Settings != nil || r.ID != "" || r.SyncConnection != nil || r.SyncOptions != nil || (r.SyncPreferences != nil || r.SyncSpaceID != "") && r.Action != "config-sync-browser" {
+	if r.KeyImports != nil || r.BrowserConfiguration != nil || r.Kind != "" || r.Directory != "" || r.KeyFile != "" || r.PublicKeyFile != "" || r.Passphrase != "" || r.Settings != nil || r.ID != "" || r.SyncConnection != nil || r.SyncOptions != nil || (r.SyncPreferences != nil || r.SyncSpaceID != "") && r.Action != "config-sync-browser" {
 		return encode(Response{RequestID: r.RequestID, Protocol: 1, Status: "error", Code: "invalid_request"})
 	}
 	if r.Interactive && r.Action != "fetch" && r.Action != "copy" && r.Action != "unlock" {
@@ -1253,6 +1305,10 @@ func (s *Service) handleBrowser(raw json.RawMessage) json.RawMessage {
 				delete(data, "directory")
 				delete(data, "capabilities")
 				delete(data, "settings")
+				// Extensions expect a string even when nothing may be shown.
+				if _, ok := data["contents"]; !ok && r.Action == "fetch" && out.Status == "ok" {
+					data["contents"] = ""
+				}
 			}
 			encoded = encode(lean)
 		}
@@ -1320,7 +1376,7 @@ func (s *Service) recordActivity(item Activity) {
 // re-encrypted for other recipients is rejected by the vault while locked.
 func needsUnlock(action string) bool {
 	switch action {
-	case "fetch", "copy", "save", "delete", "trash", "draft", "recovery", "restore", "purge", "export", "verify-backup":
+	case "fetch", "copy", "save", "delete", "trash", "draft", "recovery", "restore", "purge", "export", "verify-backup", "inspect-keys", "import-keys", "export-key":
 		return true
 	}
 	return false

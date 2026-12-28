@@ -95,6 +95,7 @@ type application struct {
 	batchUndo                                                            *batchUndoState
 	deleteOpen, discardOpen, purgeOpen                                   bool
 	purgeID                                                              string
+	keys                                                                 keyEntriesState
 	recovery                                                             []app.RecoveryItem
 	activity                                                             []app.Activity
 	recoveryKind                                                         int
@@ -383,6 +384,7 @@ func (a *application) receiveResponse(generation uint64, r app.Response, done fu
 			a.dropDetail()
 		}
 		a.flushPendingKeyExport()
+		a.flushKeyEntries()
 		a.flushPendingNewEntry()
 		a.flushPreferencesRead()
 		a.flushMetadataRefresh()
@@ -434,6 +436,9 @@ func (a *application) receiveResponse(generation uint64, r app.Response, done fu
 		}
 		if a.errorText == "" {
 			a.errorText = r.Code
+		}
+		if requestAction == "import-keys" && a.keys.review.open {
+			a.failKeyImport(r.Data.KeyFiles)
 		}
 		if requestAction == "create-folder" {
 			a.batch.folderCreation = nil
@@ -555,6 +560,7 @@ func (a *application) clearSecrets() {
 	a.cancelUnlockAction()
 	a.preferences.pendingRead = nil
 	a.preferences.keyExport = nil
+	a.keys = keyEntriesState{}
 	a.clearQuickSearchSecrets()
 	a.clearNotifications()
 	a.setShortcutRecording(false)
@@ -645,7 +651,7 @@ func (a *application) clock() {
 				}
 			}
 			if !a.state.Locked && a.state.Configured {
-				if a.detail.Contents != "" {
+				if a.detail.Contents != "" && a.detail.Key == nil {
 					document := vault.ParseDocument(a.detail.Entry, a.detail.Contents, a.detail.Revision)
 					if document.OTP != "" {
 						if otp, err := vault.TOTP(document.OTP, time.Now()); err == nil {
@@ -657,7 +663,7 @@ func (a *application) clock() {
 						}
 					}
 				}
-				if a.editor.open && a.editor.dirty() && !a.editor.draftSaved && !a.editor.draftAttempted && a.editor.path != "" && a.editor.contents != "" && time.Since(a.lastInput) > 600*time.Millisecond && !a.busy {
+				if a.editor.open && !a.editor.contentLocked && a.editor.dirty() && !a.editor.draftSaved && !a.editor.draftAttempted && a.editor.path != "" && a.editor.contents != "" && time.Since(a.lastInput) > 600*time.Millisecond && !a.busy {
 					a.saveDraft()
 				}
 			}
@@ -893,6 +899,7 @@ func clearDataSecrets(d *app.Data) {
 	d.URL = ""
 	d.Notes = ""
 	d.OTP = ""
+	d.Key, d.KeyFiles = nil, nil
 }
 
 func (a *application) entries() []app.Entry {
@@ -1152,6 +1159,7 @@ func (a *application) contentView(c *ui.Context) {
 		})
 	})
 	a.dialogs(c)
+	a.keyDialogs(c)
 	a.updateDialog(c)
 	if isPreferencesPage(a.page) {
 		a.preferencesDialogs(c)
@@ -1183,7 +1191,7 @@ func (a *application) installMenu() {
 	}
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu, Submenu: []*mygo.MenuItem{action(a.t("关于"), "", func() { a.navigateSettingsCategory("about") }), mygo.Separator(), action(a.t("设置…"), "CmdOrCtrl+,", func() { a.navigate("settings", "") }), mygo.Separator(), action(a.t("退出 %s", buildinfo.Name()), "CmdOrCtrl+Q", mygo.App.Quit)}},
-		{Label: a.t("文件"), Submenu: []*mygo.MenuItem{action(a.t("新建条目"), "CmdOrCtrl+N", a.newEntry), action(a.t("打开密码库…"), "", a.openSetup), mygo.Separator(), action(a.t("锁定密码库"), "CmdOrCtrl+Shift+L", a.lock)}},
+		{Label: a.t("文件"), Submenu: []*mygo.MenuItem{action(a.t("新建条目"), "CmdOrCtrl+N", a.newEntry), action(a.t("导入密钥文件…"), "", a.importKeyFiles), action(a.t("打开密码库…"), "", a.openSetup), mygo.Separator(), action(a.t("锁定密码库"), "CmdOrCtrl+Shift+L", a.lock)}},
 		editMenu,
 		{Label: a.t("显示"), Submenu: []*mygo.MenuItem{
 			action(a.t("命令面板"), "Ctrl+Shift+P", a.toggleCommandPalette),

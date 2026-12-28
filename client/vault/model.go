@@ -32,6 +32,7 @@ var (
 	ErrPassphrase    = errors.New("incorrect passphrase or unusable private key")
 	ErrNotConfigured = errors.New("vault has not been configured")
 	ErrBusy          = errors.New("vault is busy in another process")
+	ErrTooLarge      = errors.New("entry exceeds size limit")
 	// ErrSourceRemains reports a move whose destination was written but whose
 	// source file is still present, so both copies need review.
 	ErrSourceRemains = errors.New("destination saved; source could not be removed")
@@ -73,6 +74,9 @@ type Document struct {
 	Fields   []Field `json:"fields"`
 	Revision string  `json:"revision"`
 	OTP      string  `json:"otp,omitempty"`
+	// Key is set when the entry holds a key file. Raw is then the exact file
+	// content and the login fields stay empty.
+	Key *KeyInfo `json:"key,omitempty"`
 }
 
 type Status struct {
@@ -106,6 +110,9 @@ func ValidatePath(name string) error {
 
 func ParseDocument(name, raw, revision string) Document {
 	d := Document{Path: name, Raw: raw, Revision: revision, Fields: []Field{}}
+	if d.Key = ClassifyKey(name, raw); d.Key != nil {
+		return d
+	}
 	lines := strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n")
 	d.Password = lines[0]
 	notes := []string{}

@@ -187,3 +187,8 @@ kbd { font-family:inherit; font-size:calc(11px * var(--pine-font-scale,1)); colo
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation:none !important; transition:none !important; }
 }
+
+.key-entry-icon { margin: 0 6px; color: var(--gray-9); flex: none; }
+.key-file-card { display: flex; align-items: flex-start; gap: 10px; padding: 12px; overflow-wrap: anywhere; }
+.key-file-card > svg { flex: none; color: var(--gray-10); }
+.key-file-note { margin: 12px 2px 0; overflow-wrap: anywhere; }

@@ -88,6 +88,23 @@ describe('background fill and website associations', () => {
     return { links, scope };
   }
 
+  it('never matches or fills key files stored in a site folder', async () => {
+    const name = `${tab.hostname}/id_ed25519`, unmarked = `${tab.hostname}/deploy`;
+    state.entries = [{ path: name, name: 'id_ed25519', folder: tab.hostname, key: true }, { path: unmarked, name: 'deploy', folder: tab.hostname }];
+    expect((await request<Snapshot>({ action: 'snapshot' })).data?.matches).toEqual([unmarked]);
+    const documents = [
+      { contents: '', key: { role: 'private', size: 400 }, revision: 'revision' },
+      // Older clients send the file itself without a marker.
+      { contents: '-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----\n', revision: 'revision' },
+    ];
+    for (const document of documents) {
+      environment.native.mockImplementation(async (value: NativeRequest) => value.action === 'fetch' ? document : state);
+      expect(await fill(unmarked)).toMatchObject({ status: 'error', code: 'key_entry' });
+    }
+    expect(environment.browser.scripting.executeScript).not.toHaveBeenCalled();
+    expect(environment.browser.storage.local.set).not.toHaveBeenCalled();
+  });
+
   it('migrates legacy links to a capable client and stores explicit unlinks under its portable scope', async () => {
     const legacy = await associationKey('vault', account, tab.hostname);
     stored.associations = { [legacy]: true };

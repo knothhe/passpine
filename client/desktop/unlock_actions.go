@@ -44,6 +44,12 @@ func (a *application) resumeUnlockAction() bool {
 			a.newEntry()
 			return true
 		}
+	case "import-keys":
+		if a.page == "entries" {
+			a.filter = pending.filter
+			a.importKeyFiles()
+			return true
+		}
 	case "batch":
 		return a.resumeBatchAction()
 	case "export", "verify-backup":

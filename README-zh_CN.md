@@ -30,6 +30,8 @@ curl -fsSL https://raw.githubusercontent.com/knothhe/passpine/main/scripts/insta
 2. 导出恢复私钥并验证备份，妥善保存密码库、恢复私钥和口令。
 3. 按需在设置中启用 Git 同步或浏览器连接。使用扩展时需保持客户端运行。
 
+密码库也可以原样保存私钥、公钥和证书文件，需要时再导出，见[存储密钥文件](docs/desktop-settings.md#存储密钥文件)。
+
 macOS 和 Linux 还提供兼容 pass 的命令行，例如 `passpine show -c email/work`，详见[命令行说明](docs/cli.md)。
 
 ## 开发

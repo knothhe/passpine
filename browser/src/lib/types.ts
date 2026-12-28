@@ -45,14 +45,16 @@ export interface NativeRequest {
   associationImport?: Record<string, boolean>;
 }
 export interface NativeResponse<T = unknown> { protocol: number; requestId?: string; status: 'ok' | 'error'; data?: T; code?: string; message?: string }
-export interface EntryMetadata { path: string; name: string; folder: string }
+/** `key` marks names that look like key files; the fetched entry decides. */
+export interface EntryMetadata { path: string; name: string; folder: string; key?: boolean }
+export interface KeyInfo { role: 'private' | 'public' | 'certificate' | 'bundle' | 'other'; format?: string; algorithm?: string; size: number }
 export interface VaultState { configured: boolean; vaultId: string; vaultName: string; locked: boolean; entries: EntryMetadata[]; entriesVersion?: number; capabilities: string[] }
 export type SessionStatus = Pick<VaultState, 'configured' | 'vaultId' | 'vaultName' | 'locked' | 'entriesVersion'> & { associationVersion?: number };
 export interface TabContext { id: number; url: string; hostname: string; secure: boolean }
-export interface Entry { path: string; title: string; folder: string; matched: boolean }
+export interface Entry { path: string; title: string; folder: string; matched: boolean; key?: boolean }
 export type ShortcutOutcome = 'choose-match' | 'ambiguous_form' | 'filled';
 export interface Snapshot extends VaultState { tab?: TabContext; matches: string[]; associationVersion?: number; shortcutOutcome?: ShortcutOutcome }
-export interface EntryDocument { contents: string; revision: string; otp?: string; otpSeconds?: number; session?: SessionStatus }
+export interface EntryDocument { contents: string; revision: string; key?: KeyInfo; binary?: boolean; otp?: string; otpSeconds?: number; session?: SessionStatus }
 export interface Credentials { password: string; username: string; urls: string[]; otp?: string; notes: string; fields: Array<{ key: string; value: string }> }
 export interface GeneratorOptions { length: number; lowercase: boolean; uppercase: boolean; numbers: boolean; symbols: boolean; excludeAmbiguous: boolean }
 export interface FillResult { filled: number; associated?: boolean }

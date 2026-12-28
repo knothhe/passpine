@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/knothhe/passpine/client/app"
+	"github.com/knothhe/passpine/client/vault"
 )
 
 const detailLoadingDelay = 180 * time.Millisecond
@@ -24,6 +25,7 @@ type detailTransitionState struct {
 	displayEntry, notes  string
 	hasNotes, hasWebsite bool
 	unlocking            bool
+	key                  *vault.KeyInfo
 }
 
 type detailTransitionPresentation struct {
@@ -34,13 +36,14 @@ type detailTransitionPresentation struct {
 	Fields               []detailDisplayField
 	HasNotes, HasWebsite bool
 	Unlocking            bool
+	Key                  *vault.KeyInfo
 }
 
 func (a *application) beginDetailTransition(path string) {
 	previous := a.detailTransition
 	if a.detail.Entry != "" && !a.state.Locked {
 		previous = detailTransitionState{fields: detailDisplayFields(a.detail), displayEntry: a.detail.Entry,
-			notes: a.detail.Notes, hasNotes: a.detail.Notes != "", hasWebsite: a.detail.URL != ""}
+			notes: a.detail.Notes, hasNotes: a.detail.Notes != "", hasWebsite: a.detail.URL != "", key: a.detail.Key}
 	} else if previous.vaultID != a.state.VaultID || previous.generation != a.generation || previous.epoch != a.metadataEpoch {
 		previous = detailTransitionState{}
 	}
@@ -56,6 +59,9 @@ func (a *application) beginDetailTransition(path string) {
 }
 
 func detailDisplayFields(data app.Data) []detailDisplayField {
+	if data.Key != nil {
+		return nil
+	}
 	fields := []detailDisplayField{{Key: "password", Label: "密码", Secret: true}}
 	if data.Username != "" {
 		fields = append(fields, detailDisplayField{Key: "username", Label: "用户名", Value: data.Username})
@@ -110,7 +116,7 @@ func (a *application) detailTransitionPresentation(now time.Time) detailTransiti
 	return detailTransitionPresentation{
 		Pending: true, Delayed: remaining == 0, Remaining: remaining, Entry: a.selected,
 		Fields: transition.fields, HasNotes: transition.hasNotes, HasWebsite: transition.hasWebsite,
-		DisplayEntry: transition.displayEntry, Notes: transition.notes, Unlocking: transition.unlocking,
+		DisplayEntry: transition.displayEntry, Notes: transition.notes, Unlocking: transition.unlocking, Key: transition.key,
 	}
 }
 

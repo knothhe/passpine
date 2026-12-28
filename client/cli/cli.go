@@ -27,7 +27,7 @@ import (
 const passAlias = "pass"
 
 // commands lists pass's built-in commands plus Passpine's own `cli`
-// management command. Any other first argument is shown like `pass NAME`.
+// and `key` commands. Any other first argument is shown like `pass NAME`.
 var commands = map[string]func(*command, []string) error{
 	"ls": (*command).list, "list": (*command).list, "show": (*command).show,
 	"find": (*command).find, "search": (*command).find, "grep": (*command).grep,
@@ -38,6 +38,7 @@ var commands = map[string]func(*command, []string) error{
 	"otp": (*command).otp, "init": (*command).init, "help": (*command).help,
 	"--help": (*command).help, "-h": (*command).help, "version": (*command).version,
 	"--version": (*command).version, "cli": (*command).cli,
+	"key": (*command).key,
 }
 
 type command struct {
@@ -177,6 +178,8 @@ func (c *command) describe(err error) string {
 		return c.t("条目已在其他位置更改，请重试。")
 	case errors.Is(err, vault.ErrExists):
 		return c.t("目标条目已存在。")
+	case errors.Is(err, vault.ErrTooLarge):
+		return c.t("内容超过 %d MiB 上限，未保存任何内容。", vault.MaxEntrySize>>20)
 	case errors.Is(err, vault.ErrPassphrase):
 		return c.t("私钥口令不正确。")
 	case errors.Is(err, vault.ErrCancelled):

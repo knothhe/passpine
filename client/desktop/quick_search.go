@@ -597,7 +597,12 @@ func (a *application) quickSearchResultsView(c *ui.Context) {
 				if open.Hovered() && !a.busy {
 					open.Background(c.Theme().SurfaceHover)
 				}
-				a.bindQuickSearchEntryAction(open, i, "password")
+				field := "password"
+				if entry.Key {
+					// A key file has no password to copy; show it instead.
+					field = "details"
+				}
+				a.bindQuickSearchEntryAction(open, i, field)
 				open.Children(func() {
 					folder := entry.Folder
 					if folder == "" {
@@ -607,8 +612,10 @@ func (a *application) quickSearchResultsView(c *ui.Context) {
 					components.Text(c, entry.Name).FontSize(12.5 * entryTextScale).FixedLineHeight(18 * entryTextScale).FontWeight(500).SingleLine()
 				})
 				ui.Row(c).AlignItems(ui.Center).Shrink(0).Children(func() {
-					a.quickSearchEntryButton(c, lucide.UserRound(), a.t("复制用户名 %s", entry.Name), i, "username")
-					a.quickSearchEntryButton(c, lucide.KeyRound(), a.t("复制密码 %s", entry.Name), i, "password")
+					if !entry.Key {
+						a.quickSearchEntryButton(c, lucide.UserRound(), a.t("复制用户名 %s", entry.Name), i, "username")
+						a.quickSearchEntryButton(c, lucide.KeyRound(), a.t("复制密码 %s", entry.Name), i, "password")
+					}
 					a.quickSearchEntryButton(c, lucide.ChevronRight(), a.t("查看条目 %s", entry.Name), i, "details")
 				})
 			})
@@ -690,7 +697,11 @@ func (a *application) moveQuickSearchSelection(delta int) {
 }
 
 func (a *application) copyQuickSearchResult() {
-	a.activateQuickSearchEntry(a.quick.selected, "password")
+	field := "password"
+	if index := a.quick.selected; index >= 0 && index < len(a.quick.results) && a.quick.results[index].Key {
+		field = "details"
+	}
+	a.activateQuickSearchEntry(a.quick.selected, field)
 }
 
 func (a *application) activateQuickSearchEntry(index int, field string) {

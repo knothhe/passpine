@@ -122,6 +122,10 @@ func TestCommandPaletteSkipsUnavailableAndRechecksExecution(t *testing.T) {
 		t.Fatalf("navigation did not select new: %q", a.palette.selected)
 	}
 	view.Key(0, ui.KeyDown)
+	if a.palette.selected != "import-keys" {
+		t.Fatalf("navigation did not select import: %q", a.palette.selected)
+	}
+	view.Key(0, ui.KeyDown)
 	if a.palette.selected != "all-entries" {
 		t.Fatalf("navigation did not skip disabled commands: %q", a.palette.selected)
 	}
@@ -254,7 +258,7 @@ func TestCommandPaletteLayouts(t *testing.T) {
 					view.SetPreferences(ui.Preferences{ReduceMotion: true})
 					view.Key(ui.Ctrl|ui.Shift, ui.KeyP)
 					view.Advance(time.Second)
-					assertTypographyBounds(t, view, 860, 620, a.t("搜索命令"), a.t("关闭命令面板"), a.t("%d 个命令", 18))
+					assertTypographyBounds(t, view, 860, 620, a.t("搜索命令"), a.t("关闭命令面板"), a.t("%d 个命令", 20))
 					if !view.Focused(a.t("搜索命令")) {
 						t.Fatal("input not focused")
 					}

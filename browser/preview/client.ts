@@ -1,6 +1,6 @@
 // This module is imported only by the standalone preview, never by extension entrypoints.
 import { PassPineError } from '../src/lib/errors';
-import type { Client, EntryDocument, FillResult, Snapshot, UIRequest } from '../src/lib/types';
+import type { Client, EntryDocument, FillResult, KeyInfo, Snapshot, UIRequest } from '../src/lib/types';
 import { sameTab } from '../src/lib/model';
 import { resolveLocale } from '../src/lib/i18n';
 
@@ -9,6 +9,11 @@ import { resolveLocale } from '../src/lib/i18n';
 const english = resolveLocale() === 'en';
 const vaultName = english ? 'Personal vault' : '个人密码库';
 const initialFixture = new URLSearchParams(location.search).get('fixture');
+// ?fixture=keys lists key files next to the accounts.
+const keyExamples: Record<string, KeyInfo> = initialFixture !== 'keys' ? {} : {
+  'github.com/id_ed25519': { role: 'private', format: 'OpenSSH', algorithm: 'Ed25519', size: 400 },
+  'Keys/signing.p12': { role: 'bundle', format: 'PKCS#12', size: 2097 },
+};
 const examples: Record<string, string> = initialFixture === 'empty' ? {} : english ? {
   'github.com/Personal': 'preview-only-password\nusername: alex@hey.com\nurl: https://github.com\n\nPersonal and open-source projects.',
   'github.com/Work': 'preview-only-password\nusername: alex@studio.design\nurl: https://github.com\nTenant-ID: studio-42\n\nTeam workspace.',
@@ -35,9 +40,9 @@ const snapshot = (): Snapshot => {
   const fixture = new URLSearchParams(location.search).get('fixture');
   const configured = fixture !== 'unconfigured';
   const hostname = fixture === 'rich' ? 'accounts.very-long-organization-name.example.test' : 'github.com';
-  const paths = configured ? Object.keys(examples) : [];
+  const paths = configured ? [...Object.keys(examples), ...Object.keys(keyExamples)] : [];
   if (fixture === 'long') for (let index = 1; index <= 24; index++) paths.push(`工作/开发工具/示例 ${index}/用于检查省略与滚动的较长账号名称 ${index}`);
-  return { configured, vaultId: 'demo-vault', vaultName: configured ? vaultName : '', locked, entriesVersion: revision, capabilities: ['fetch', 'save', 'delete', 'copy', 'generate', 'copy-generated', 'copy-custom-field-v1'], entries: paths.map(path => ({ path, name: path.split('/').at(-1)!, folder: path.split('/').slice(0, -1).join('/') })), tab: { id: 1, url: `https://${hostname}/login`, hostname, secure: true }, matches: paths.filter(path => matches.has(path)) };
+  return { configured, vaultId: 'demo-vault', vaultName: configured ? vaultName : '', locked, entriesVersion: revision, capabilities: ['fetch', 'save', 'delete', 'copy', 'generate', 'copy-generated', 'copy-custom-field-v1'], entries: paths.map(path => ({ path, ...(keyExamples[path] ? { key: true } : {}), name: path.split('/').at(-1)!, folder: path.split('/').slice(0, -1).join('/') })), tab: { id: 1, url: `https://${hostname}/login`, hostname, secure: true }, matches: paths.filter(path => matches.has(path)) };
 };
 
 export const demoClient: Client = {
@@ -65,7 +70,8 @@ export const demoClient: Client = {
     } else if (request.action === 'copy-generated') await navigator.clipboard.writeText(request.contents);
     else {
       if (locked) throw new PassPineError('locked');
-      if (request.action === 'fetch') {
+      if (request.action === 'fetch' && keyExamples[request.entry]) result = { contents: '', key: keyExamples[request.entry], revision: String(revision) } satisfies EntryDocument;
+      else if (request.action === 'fetch') {
         const rich = new URLSearchParams(location.search).get('fixture') === 'rich';
         result = { contents: rich ? `${'preview-only-'.repeat(10)}\nusername: long-account-name.for-compact-layout@example.test\nurl: https://accounts.example.test/organizations/design-team/settings\n\n${'用于检查长备注和滚动，内容仅为演示。\n'.repeat(14)}` : examples[request.entry] ?? '', revision: String(revision), ...(rich ? { otp: '123456', otpSeconds: 30 } : {}) } satisfies EntryDocument;
       }
